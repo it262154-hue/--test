@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>プレミアム・ランダム抽選器</title>
+    <style>
+        :root {
+            --primary: #6366f1;
+            --primary-hover: #4f46e5;
+            --bg-dark: #0f172a;
+            --card-bg: #1e293b;
+            --text-light: #f8fafc;
+            --accent: #f43f5e;
+        }
+
+        body {
+            font-family: 'Helvetica Neue', Arial, sans-serif;
+            max-width: 700px;
+            margin: 0 auto;
+            padding: 40px 20px;
+            background-color: var(--bg-dark);
+            color: var(--text-light);
+            text-align: center;
+        }
+
+        h1 {
+            font-size: 2.5rem;
+            margin-bottom: 10px;
+            background: linear-gradient(to right, #6366f1, #a855f7, #f43f5e);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .subtitle {
+            color: #94a3b8;
+            margin-bottom: 30px;
+        }
+
+        .container {
+            background-color: var(--card-bg);
+            padding: 30px;
+            border-radius: 16px;
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.3), 0 8px 10px -6px rgba(0, 0, 0, 0.3);
+            border: 1px solid #334155;
+        }
+
+        .stats {
+            text-align: right;
+            font-size: 14px;
+            color: #94a3b8;
+            margin-bottom: 5px;
+        }
+
+        textarea {
+            width: 100%;
+            height: 140px;
+            padding: 15px;
+            border: 2px solid #334155;
+            border-radius: 12px;
+            font-size: 16px;
+            background-color: #0f172a;
+            color: var(--text-light);
+            resize: vertical;
+            box-sizing: border-box;
+            transition: border-color 0.2s;
+        }
+
+        textarea:focus {
+            border-color: var(--primary);
+            outline: none;
+        }
+
+        .options {
+            margin: 15px 0 25px 0;
+            text-align: left;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            font-size: 15px;
+            color: #cbd5e1;
+        }
+
+        .options input[type="checkbox"] {
+            width: 18px;
+            height: 18px;
+            cursor: pointer;
+        }
+
+        button {
+            background: linear-gradient(135deg, var(--primary), var(--primary-hover));
+            color: white;
+            border: none;
+            padding: 16px 30px;
+            font-size: 20px;
+            font-weight: bold;
+            border-radius: 12px;
+            cursor: pointer;
+            width: 100%;
+            box-shadow: 0 4px 12px rgba(99, 102, 241, 0.4);
+            transition: all 0.2s;
+        }
+
+        button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(99, 102, 241, 0.6);
+        }
+
+        button:disabled {
+            background: #475569;
+            box-shadow: none;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        #resultWrapper {
+            margin-top: 35px;
+            padding: 30px;
+            background: linear-gradient(145deg, #0f172a, #1e293b);
+            border-radius: 12px;
+            border: 2px dashed #475569;
+            position: relative;
+            overflow: hidden;
+        }
+
+        #resultLabel {
+            font-size: 14px;
+            color: #94a3b8;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            margin-bottom: 10px;
+        }
+
+        #result {
+            font-size: 42px;
+            font-weight: 800;
+            color: #f43f5e;
+            text-shadow: 0 0 15px rgba(244, 63, 94, 0.4);
+            min-height: 60px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            word-break: break-all;
+        }
+
+        /* ルーレット回転中のアニメーション演出 */
+        .rolling {
+            animation: pulse 0.1s infinite alternate;
+            color: #e2e8f0 !important;
+            text-shadow: none !important;
+        }
+
+        @keyframes pulse {
+            from { transform: scale(0.98); opacity: 0.8; }
+            to { transform: scale(1.02); opacity: 1; }
+        }
+    </style>
+</head>
+<body>
+
+    <h1>🌟 PREMIUM SLOT</h1>
+    <div class="subtitle">名前をランダムに選出するエフェクト付き抽選器</div>
+    
+    <div class="container">
+        <div class="stats">エントリー数: <span id="count">0</span>名</div>
+        <textarea id="nameInput" oninput="updateCount()" placeholder="一行にひとつずつ名前を入力してください&#13;例:&#13;アイアンマン&#13;スパイダーマン&#13;キャプテンアメリカ"></textarea>
+        
+        <div class="options">
+            <label><input type="checkbox" id="removeCheckbox"> 一度当選した名前はリストから除外する</label>
+        </div>
+        
+        <button id="drawButton" onclick="startLottery()">抽選開始！</button>
+
+        <div id="resultWrapper">
+            <div id="resultLabel">Result</div>
+            <div id="result">？？？</div>
+        </div>
+    </div>
+
+    <script>
+        // 名前のリストを取得する共通関数
+        function getNames() {
+            const inputText = document.getElementById('nameInput').value;
+            return inputText.split('\n')
+                            .map(name => name.trim())
+                            .filter(name => name !== '');
+        }
+
+        // 残り人数の表示更新
+        function updateCount() {
+            const names = getNames();
+            document.getElementById('count').innerText = names.length;
+        }
+
+        // 抽選のメイン処理（ドラムロール演出付き）
+        function startLottery() {
+            const names = getNames();
+            const resultDisplay = document.getElementById('result');
+            const drawButton = document.getElementById('drawButton');
+            const removeCheckbox = document.getElementById('removeCheckbox');
+
+            if (names.length === 0) {
+                alert('名前を入力してください！');
+                return;
+            }
+
+            // 連打防止のためにボタンを無効化
+            drawButton.disabled = true;
+            resultDisplay.classList.add('rolling');
+
+            let counter = 0;
+            let speed = 50; // 切り替わる速度 (ミリ秒)
+            let timer;
+
+            // 高速で名前を切り替える（ドラムロール）
+            function roll() {
+                const randomIndex = Math.floor(Math.random() * names.length);
+                resultDisplay.innerText = names[randomIndex];
+                counter++;
+
+                // 20回以上切り替わったら、徐々にスピードを落として停止させる
+                if (counter > 20) {
+                    speed += 40; // スピードを遅くしていく
+                }
+
+                if (speed > 400) {
+                    // --- 最終決定の瞬間 ---
+                    clearTimeout(timer);
+                    resultDisplay.classList.remove('rolling');
+                    drawButton.disabled = false;
+
+                    const finalIndex = Math.floor(Math.random() * names.length);
+                    const winner = names[finalIndex];
+                    resultDisplay.innerText = winner;
+
+                    // 「一度当たったら除外」にチェックがあればテキストエリアから削除
+                    if (removeCheckbox.checked) {
+                        removeWinnerFromInput(finalIndex);
+                    }
+                } else {
+                    timer = setTimeout(roll, speed);
+                }
+            }
+
+            roll();
+        }
+
+        // 当選者をテキストエリアから削除する処理
+        function removeWinnerFromInput(indexToRemove) {
+            const names = getNames();
+            names.splice(indexToRemove, 1); // 当選者を配列から削除
+            
+            // テキストエリアを再書き込み
+            document.getElementById('nameInput').value = names.join('\n');
+            updateCount();
+        }
+
+        // 起動時にカウントを初期化
+        updateCount();
+    </script>
+
+</body>
+</html>
